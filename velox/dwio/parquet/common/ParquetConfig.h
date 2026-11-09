@@ -200,13 +200,14 @@ class ParquetConfig {
         kWriterEnableStoreDecimalAsInteger);
   }
 
-  static std::optional<std::string> writerDictionaryPageSizeLimit(
+  static std::optional<uint64_t> writerDictionaryPageSizeLimit(
       const config::ConfigBase& connectorConfig,
       const config::ConfigBase& session) {
-    return session.getLegacyWithFallback<std::string>(
+    return session.getLegacyWithFallback<uint64_t>(
         kWriterDictionaryPageSizeLimitSession,
         connectorConfig,
-        kWriterDictionaryPageSizeLimit);
+        kWriterDictionaryPageSizeLimit,
+        config::toCapacityBytes);
   }
 
   static std::optional<std::string> writerDataPageVersion(
@@ -216,11 +217,14 @@ class ParquetConfig {
         kWriterDataPageVersionSession, connectorConfig, kWriterDataPageVersion);
   }
 
-  static std::optional<std::string> writerPageSize(
+  static std::optional<uint64_t> writerPageSize(
       const config::ConfigBase& connectorConfig,
       const config::ConfigBase& session) {
-    return session.getLegacyWithFallback<std::string>(
-        kWriterPageSizeSession, connectorConfig, kWriterPageSize);
+    return session.getLegacyWithFallback<uint64_t>(
+        kWriterPageSizeSession,
+        connectorConfig,
+        kWriterPageSize,
+        config::toCapacityBytes);
   }
 
   static std::optional<std::string> writerBatchSize(
@@ -237,11 +241,22 @@ class ParquetConfig {
         kWriterEnablePageIndexSession, connectorConfig, kWriterEnablePageIndex);
   }
 
-  static std::optional<std::string> writerRowGroupSize(
+  static std::optional<uint64_t> writerRowGroupSize(
       const config::ConfigBase& connectorConfig,
       const config::ConfigBase& session) {
-    return session.getLegacyWithFallback<std::string>(
-        kWriterRowGroupSizeSession, connectorConfig, kWriterRowGroupSize);
+    return session.getLegacyWithFallback<uint64_t>(
+        kWriterRowGroupSizeSession,
+        connectorConfig,
+        kWriterRowGroupSize,
+        [](const auto& key, const auto& value) -> Expected<uint64_t> {
+          auto capacity = config::toCapacityBytes(key, value);
+          if (capacity.hasValue() && capacity.value() == 0) {
+            return folly::makeUnexpected(
+                Status::UserError(
+                    "Parquet writer row group size must be greater than zero"));
+          }
+          return capacity;
+        });
   }
 
   static std::optional<uint64_t> writerRowGroupRows(
