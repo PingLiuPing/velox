@@ -1258,6 +1258,13 @@ Parquet Options (prefix ``hive.parquet.``)
        ``PAGE_AND_COLUMN_CHUNK`` writes both column-chunk and page-level statistics. Page-level
        statistics require ``writer.enable-page-index`` to be enabled.
        Session: ``hive.parquet.writer.size_statistics_level``.
+   * - ``writer.compression-codec``
+     - string
+     - none
+     - Compression codec used when writing into Parquet. Supported values are ``none``, ``snappy``,
+       ``zstd``, ``lz4``, ``gzip``, and ``lz4_hadoop``. Applied as a fallback when the compression is
+       not set on the insert table handle.
+       Session: ``hive.parquet.writer.compression_codec``.
 
 Nimble Options (prefix ``hive.nimble.``)
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
