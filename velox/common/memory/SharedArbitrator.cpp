@@ -34,21 +34,22 @@ namespace facebook::velox::memory {
 
 namespace {
 
-template <typename T, typename DefaultOrConverter>
-auto getConfig(
+template <typename T>
+T getConfig(
     const std::unordered_map<std::string, std::string>& configs,
     std::string_view key,
-    const DefaultOrConverter& defaultValueOrConverter) {
+    const T& defaultValue) {
   const config::ConfigBase wrappedConfig{std::unordered_map(configs)};
-  return wrappedConfig.get<T>(std::string(key), defaultValueOrConverter);
+  return wrappedConfig.get<T>(std::string(key), defaultValue);
 }
 
 uint64_t getCapacityConfig(
     const std::unordered_map<std::string, std::string>& configs,
     std::string_view key,
     std::string_view defaultValue) {
-  if (auto capacity =
-          getConfig<uint64_t>(configs, key, config::toCapacityBytes)) {
+  const config::ConfigBase wrappedConfig{std::unordered_map(configs)};
+  if (auto capacity = wrappedConfig.get<uint64_t>(
+          std::string(key), config::toCapacityBytes)) {
     return *capacity;
   }
   return config::toCapacity(

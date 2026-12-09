@@ -236,45 +236,76 @@ TEST_F(ConfigTest, customConversion) {
 }
 
 TEST_F(ConfigTest, capacityWithFallback) {
+  constexpr auto kSessionKey = "page_size";
+  constexpr auto kInvalidSessionMessage =
+      "Invalid value for config page_size: 10XB - Invalid capacity unit 'XB'";
   const ConfigBase empty(std::unordered_map<std::string, std::string>{});
   const ConfigBase session(
-      std::unordered_map<std::string, std::string>{{"page_size", "2KB"}});
+      std::unordered_map<std::string, std::string>{{kSessionKey, "2KB"}});
   const ConfigBase invalidSession(
-      std::unordered_map<std::string, std::string>{{"page_size", "10XB"}});
-  for (const auto& connectorKey : {"page-size", "writer.page-size"}) {
-    SCOPED_TRACE(connectorKey);
-    const ConfigBase connector(
-        std::unordered_map<std::string, std::string>{{connectorKey, "1KB"}});
-    const ConfigBase invalidConnector(
-        std::unordered_map<std::string, std::string>{{connectorKey, "10XB"}});
-    const auto read = [&](const ConfigBase& primary,
-                          const ConfigBase& fallback) {
-      if (std::string_view(connectorKey) == "page-size") {
-        return primary.getWithFallback<uint64_t>(
-            "page_size", fallback, toCapacityBytes);
-      }
-      return primary.getLegacyWithFallback<uint64_t>(
-          "page_size", fallback, connectorKey, toCapacityBytes);
-    };
+      std::unordered_map<std::string, std::string>{{kSessionKey, "10XB"}});
 
-    EXPECT_FALSE(read(empty, empty).has_value());
-    EXPECT_EQ(read(empty, connector), 1024);
-    EXPECT_EQ(read(session, invalidConnector), 2048);
+  {
+    const ConfigBase connector(
+        std::unordered_map<std::string, std::string>{{"page-size", "1KB"}});
+    const ConfigBase invalidConnector(
+        std::unordered_map<std::string, std::string>{{"page-size", "10XB"}});
+
+    EXPECT_EQ(
+        empty.getWithFallback<uint64_t>(kSessionKey, empty, toCapacityBytes),
+        std::nullopt);
+    EXPECT_EQ(
+        empty.getWithFallback<uint64_t>(
+            kSessionKey, connector, toCapacityBytes),
+        1024);
+    EXPECT_EQ(
+        session.getWithFallback<uint64_t>(
+            kSessionKey, invalidConnector, toCapacityBytes),
+        2048);
     VELOX_ASSERT_USER_THROW(
-        read(invalidSession, connector),
-        "Invalid value for config page_size: 10XB - Invalid capacity unit 'XB'");
+        invalidSession.getWithFallback<uint64_t>(
+            kSessionKey, connector, toCapacityBytes),
+        kInvalidSessionMessage);
     VELOX_ASSERT_USER_THROW(
-        read(empty, invalidConnector),
-        fmt::format(
-            "Invalid value for config {}: 10XB - Invalid capacity unit 'XB'",
-            connectorKey));
+        empty.getWithFallback<uint64_t>(
+            kSessionKey, invalidConnector, toCapacityBytes),
+        "Invalid value for config page-size: 10XB - Invalid capacity unit 'XB'");
   }
 
-  EXPECT_EQ(empty.get<uint64_t>("page_size", 4096, toCapacityBytes), 4096);
-  EXPECT_EQ(session.get<uint64_t>("page_size", 4096, toCapacityBytes), 2048);
+  {
+    constexpr auto kConnectorKey = "writer.page-size";
+    const ConfigBase connector(
+        std::unordered_map<std::string, std::string>{{kConnectorKey, "1KB"}});
+    const ConfigBase invalidConnector(
+        std::unordered_map<std::string, std::string>{{kConnectorKey, "10XB"}});
+
+    EXPECT_EQ(
+        empty.getLegacyWithFallback<uint64_t>(
+            kSessionKey, empty, kConnectorKey, toCapacityBytes),
+        std::nullopt);
+    EXPECT_EQ(
+        empty.getLegacyWithFallback<uint64_t>(
+            kSessionKey, connector, kConnectorKey, toCapacityBytes),
+        1024);
+    EXPECT_EQ(
+        session.getLegacyWithFallback<uint64_t>(
+            kSessionKey, invalidConnector, kConnectorKey, toCapacityBytes),
+        2048);
+    VELOX_ASSERT_USER_THROW(
+        invalidSession.getLegacyWithFallback<uint64_t>(
+            kSessionKey, connector, kConnectorKey, toCapacityBytes),
+        kInvalidSessionMessage);
+    VELOX_ASSERT_USER_THROW(
+        empty.getLegacyWithFallback<uint64_t>(
+            kSessionKey, invalidConnector, kConnectorKey, toCapacityBytes),
+        "Invalid value for config writer.page-size: 10XB - Invalid capacity unit 'XB'");
+  }
+
+  EXPECT_EQ(empty.get<uint64_t>(kSessionKey, 4096, toCapacityBytes), 4096);
+  EXPECT_EQ(session.get<uint64_t>(kSessionKey, 4096, toCapacityBytes), 2048);
   VELOX_ASSERT_USER_THROW(
-      invalidSession.get<uint64_t>("page_size", 4096, toCapacityBytes),
-      "Invalid value for config page_size: 10XB - Invalid capacity unit 'XB'");
+      invalidSession.get<uint64_t>(kSessionKey, 4096, toCapacityBytes),
+      kInvalidSessionMessage);
 }
 
 TEST_F(ConfigTest, mutableConfig) {
